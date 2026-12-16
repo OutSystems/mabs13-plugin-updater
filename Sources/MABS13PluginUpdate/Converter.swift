@@ -354,11 +354,14 @@ extension CordovaToSPMConverter {
             logger.info("Created backup: \(backupPath)")
         }
 
-        // Generate updated XML content
+        // Generate updated XML content, then move a stale add-swift-support pin to the release
+        // that builds on Cordova iOS 8
         let updatedXML = XMLParser.generateUpdatedXML(from: metadata, addNospmAttribute: metadata.hasPodspec)
+        let swiftSupport = SwiftSupportDependency.update(updatedXML)
+        reportSwiftSupportDependency(swiftSupport)
 
         // Write updated plugin.xml
-        try fileManager.writeFile(content: updatedXML, to: path, createDirectories: false)
+        try fileManager.writeFile(content: swiftSupport.content, to: path, createDirectories: false)
 
         if options.dryRun {
             logger.info("[DRY-RUN] plugin.xml would be updated")
@@ -367,6 +370,25 @@ extension CordovaToSPMConverter {
         }
 
         return true
+    }
+
+    private func reportSwiftSupportDependency(_ update: SwiftSupportDependencyUpdate) {
+        let pluginId = SwiftSupportDependency.pluginId
+        let minimum = SwiftSupportDependency.minimumRelease
+        for finding in update.findings {
+            let declared = finding.declaration ?? "no url or version"
+            switch finding.outcome {
+            case .bumped:
+                logger.info("Pinning \(pluginId) to \(minimum), the first release that builds on Cordova iOS 8 " +
+                    "(was \(declared))")
+            case .current:
+                logger.debug("\(pluginId) already builds on Cordova iOS 8 (\(declared))")
+            case .unverifiable:
+                logger.warn("\(pluginId) is declared with \(declared), which names no release this tool can " +
+                    "check. Releases before \(minimum) fail to build on Cordova iOS 8; pin it with " +
+                    "url=\"\(SwiftSupportDependency.pinnedURL)\"")
+            }
+        }
     }
 
     private func displayFinalSummary(
