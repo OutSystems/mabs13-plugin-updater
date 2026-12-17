@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A plugin whose `plugin.xml` declares no `<platform name="ios">` is now refused, with nothing
   written. Everything the tool produces is iOS-only, so an Android-only plugin used to walk away
   with a `Package.swift` it cannot use, and the tool's name does not say it is iOS-only.
+- A `cordova-plugin-add-swift-support` dependency pinned below `2.0.3-OS3` is now moved to
+  `https://github.com/OutSystems/cordova-plugin-add-swift-support.git#2.0.3-OS3`, wherever it is
+  declared in `plugin.xml`. Earlier releases fail on Cordova iOS 8: they look for the Xcode project
+  under the application's name instead of `App/App.xcodeproj`, and they corrupt
+  `LD_RUNPATH_SEARCH_PATHS`. The fix only exists in the OutSystems fork, so an npm `version="2.0.2"`
+  pin is moved there too. A reference the tool cannot order against the fix (a branch, a commit, an
+  npm range or no pin at all) is left as it is, with a warning.
 - A warning when the derived floor goes above iOS 16, the deployment target of a MABS 13
   application, since an application that does not raise its own target will not build against the
   generated package. It is a warning and not a cap: the floor was demanded by a real dependency,

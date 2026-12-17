@@ -28,6 +28,8 @@ This tool automates one mechanical part of a MABS 13 upgrade: making the plugin'
 - Generating `Package.swift` from the dependencies declared in `<podspec>`
 - Choosing the manifest's minimum iOS version from what the plugin and its dependencies require
 - The corresponding `plugin.xml` changes (`package="swift"`, `nospm="true"`)
+- Moving a `cordova-plugin-add-swift-support` dependency pinned below `2.0.3-OS3`, which fails on
+  Cordova iOS 8, to that release
 - Adding `#if canImport(Cordova)` guards so sources still compile on older MABS versions
 - Adding `import Foundation` to sources that relied on the app target's bridging header for it
 - `.gitignore` entries for SPM build artifacts
@@ -100,6 +102,11 @@ The tool also:
 - Names the target after the plugin's iOS class, keeping the plugin id as the product name
 - Raises the minimum iOS version when the plugin or a dependency requires more than the MABS 13
   floor of iOS 15
+- Pins `cordova-plugin-add-swift-support` to `2.0.3-OS3` when `plugin.xml` declares an earlier
+  release, from the OutSystems fork or from npm. Releases before it fail on Cordova iOS 8, and the
+  fix only exists in [the fork](https://github.com/OutSystems/cordova-plugin-add-swift-support).
+  A branch, a commit, an npm range or no pin at all is left as it is, with a warning, since the
+  tool cannot tell whether it includes the fix
 - Updates `.gitignore` with SPM build artifacts
 
 ## Installation
