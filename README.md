@@ -99,7 +99,8 @@ The tool also:
   source directories
 - Adds `import Foundation` to Swift files that need it — a Swift package has no bridging header
   to provide it implicitly, unlike a CocoaPods build
-- Names the target after the plugin's iOS class, keeping the plugin id as the product name
+- Names the target after the plugin's iOS class when the class is Swift, keeping the plugin id as the
+  product name. An Objective-C plugin's target is named after the plugin id
 - Raises the minimum iOS version when the plugin or a dependency requires more than the MABS 13
   floor of iOS 15
 - Pins `cordova-plugin-add-swift-support` to `2.0.3-OS3` when `plugin.xml` declares an earlier
@@ -108,6 +109,49 @@ The tool also:
   A branch, a commit, an npm range or no pin at all is left as it is, with a warning, since the
   tool cannot tell whether it includes the fix
 - Updates `.gitignore` with SPM build artifacts
+
+## Plugins with Swift and Objective-C
+
+Before tools version 6.5, Swift Package Manager does not support
+[a target that mixes Swift with C-family sources](https://github.com/swiftlang/swift-package-manager/blob/main/Sources/PackageManagerDocs/Documentation.docc/CreatingMixedLanguageTargets.md)
+(`.m`, `.mm`, `.c`, `.cc`, `.cpp`, `.cxx`), and the Xcode version in MABS 13 is older than that. When a plugin
+declares both, the tool generates two targets over the same directory, each listing its own files in
+`sources:`:
+
+- The main target holds the plugin's iOS class. It keeps the usual target name, is the only target in the
+  product, and depends on the other. The tool looks for a source file named after the class. If there is
+  none, the main target is the Swift one.
+- The other target is named `<iOS class>Swift` or `<iOS class>ObjectiveC`.
+
+The tool does not add imports between the two targets or change access levels, so a mixed plugin may need
+these edits:
+
+- Objective-C that calls the Swift target imports it as a module instead of the generated header. This
+  works in `.m` files, not in `.mm`:
+
+  ```objc
+  #if defined(SWIFT_PACKAGE)
+  @import FirebaseAnalyticsPluginSwift;
+  #else
+  #import "OutSystems-Swift.h"
+  #endif
+  ```
+
+- Swift that uses the Objective-C target imports it, because SwiftPM has no bridging header:
+
+  ```swift
+  #if SWIFT_PACKAGE
+  import OSFirebaseCloudMessagingObjectiveC
+  #endif
+  ```
+
+- Swift that Objective-C calls from the other target must be `public` or `open`
+  ([Importing Swift into Objective-C](https://developer.apple.com/documentation/swift/importing-swift-into-objective-c)).
+
+Only the main target can use the other one. If the other target also calls the main target, move that code
+first, because SwiftPM does not allow circular dependencies.
+
+`--verify` shows the compiler error when one of these is missing.
 
 ## Installation
 

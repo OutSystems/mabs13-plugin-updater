@@ -30,19 +30,12 @@ public class PackageGenerator {
         let publicHeadersPath = metadataHeadersPath.isEmpty
             ? (fileManager?.findPublicHeadersPath(in: layout.path) ?? "")
             : metadataHeadersPath
-        let linkerSettings = metadata.systemFrameworks.map { LinkerSetting.linkedFramework($0.name) }
-            + metadata.systemLibraries.map { LinkerSetting.linkedLibrary($0.name) }
         let targetName = metadata.targetName
-        let targetsContent = buildTargetsContent(
-            targetName: targetName,
-            localFrameworks: metadata.localFrameworks,
+        let targetsContent = buildTargets(
+            metadata: metadata,
+            layout: layout,
             targetDependenciesString: targetDepsString,
-            sourcePath: layout.path,
-            publicHeadersPath: publicHeadersPath,
-            explicitSources: layout.sources,
-            cSettings: layout.cSettings,
-            linkerSettings: linkerSettings,
-            resources: buildResourceEntries(resources: metadata.resources, sourcePath: layout.path)
+            publicHeadersPath: publicHeadersPath
         )
         return """
         // swift-tools-version:5.9
@@ -174,6 +167,58 @@ public class PackageGenerator {
 // MARK: - Target Content Building
 
 extension PackageGenerator {
+    /// Build the content inside `targets: [...]`: the plugin's target or, when its sources mix Swift with
+    /// C-family files, one target per language, since SwiftPM cannot compile both in one before tools version
+    /// 6.5. The two share `path` and list their own files. The one with the plugin's iOS class is the main
+    /// target: it keeps the plugin's target name, is the one in the product, and depends on the other.
+    fileprivate static func buildTargets(
+        metadata: PluginMetadata,
+        layout: NativeSourceLayout,
+        targetDependenciesString: String,
+        publicHeadersPath: String
+    )
+        -> String {
+        let linkerSettings = metadata.systemFrameworks.map { LinkerSetting.linkedFramework($0.name) }
+            + metadata.systemLibraries.map { LinkerSetting.linkedLibrary($0.name) }
+        let resources = buildResourceEntries(resources: metadata.resources, sourcePath: layout.path)
+        // SwiftPM requires the directory even when a C-family target has no headers
+        let headersPath = publicHeadersPath.isEmpty && metadata.nativeSources.contains(where: \.isCFamily)
+            ? "." : publicHeadersPath
+        guard metadata.isMixedLanguage else {
+            return buildTargetsContent(
+                targetName: metadata.targetName,
+                localFrameworks: metadata.localFrameworks,
+                targetDependenciesString: targetDependenciesString,
+                sourcePath: layout.path,
+                publicHeadersPath: headersPath,
+                explicitSources: layout.sources,
+                cSettings: layout.cSettings,
+                linkerSettings: linkerSettings,
+                resources: resources
+            )
+        }
+
+        let helperName = (metadata.iosPackageClass?.sanitizedSwiftIdentifier ?? metadata.targetName)
+            + (metadata.hasSwiftClass ? "ObjectiveC" : "Swift")
+        func target(isSwift: Bool) -> String {
+            let isMain = isSwift == metadata.hasSwiftClass
+            let sources = metadata.nativeSources.filter { isSwift ? $0.isSwift : $0.isCFamily }
+            return buildTargetsContent(
+                targetName: isMain ? metadata.targetName : helperName,
+                localFrameworks: isMain ? [] : metadata.localFrameworks,
+                targetDependenciesString: targetDependenciesString
+                    + (isMain ? ",\n                .target(name: \"\(helperName)\")" : ""),
+                sourcePath: layout.path,
+                publicHeadersPath: isSwift ? "" : headersPath,
+                explicitSources: sources.map { relativePath($0.path, to: layout.path) },
+                cSettings: isSwift ? [] : layout.cSettings,
+                linkerSettings: isMain ? linkerSettings : [],
+                resources: isMain ? resources : []
+            )
+        }
+        return target(isSwift: !metadata.hasSwiftClass) + ",\n" + target(isSwift: metadata.hasSwiftClass)
+    }
+
     /// Build the content inside `targets: [...]`, including `.binaryTarget` entries
     /// for local xcframeworks followed by the main source target.
     fileprivate static func buildTargetsContent(

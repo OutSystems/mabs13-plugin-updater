@@ -40,6 +40,17 @@ final class XMLParserDeploymentTargetTests: XCTestCase {
         XCTAssertEqual(metadata.deploymentTarget, IOSPlatformVersion(major: 17))
     }
 
+    func testDeploymentTargetAmongSeveralConfigFiles() throws {
+        let metadata = try parse("""
+                <config-file target="*-Info.plist" parent="LSApplicationQueriesSchemes"><string>a</string></config-file>
+                <config-file parent="/*" target="config.xml">
+                    <preference name="deployment-target" value="17.0"/>
+                </config-file>
+        """)
+
+        XCTAssertEqual(metadata.deploymentTarget, IOSPlatformVersion(major: 17))
+    }
+
     func testHighestDeploymentTargetWins() throws {
         let metadata = try parse("""
                 <preference name="deployment-target" value="15.0"/>

@@ -166,6 +166,10 @@ extension CordovaToSPMConverter {
             for source in metadata.nativeSources {
                 logger.info("  - \(source.path)")
             }
+            if metadata.isMixedLanguage {
+                logger.info("Swift and Objective-C sources get one SPM target each, so they may need an import " +
+                    "of the other's module: see \"Plugins with Swift and Objective-C\" in the README")
+            }
         }
 
         if metadata.hasPluginDependencies {
