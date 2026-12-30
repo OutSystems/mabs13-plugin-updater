@@ -144,7 +144,7 @@ public class XMLParser {
     /// `<feature>` the plugin contributes to config.xml, with the feature's own name as a fallback.
     /// This is the name Cordova instantiates, and the natural name for the SPM target's module.
     private static func parseIOSPackageClass(from platform: XMLIndexer) -> String? {
-        let features = platform["feature"].all + platform["config-file"]["feature"].all
+        let features = platform["feature"].all + platform["config-file"].all.flatMap { $0["feature"].all }
         for feature in features {
             let param = feature["param"].all.first {
                 $0.element?.attribute(by: "name")?.text == "ios-package"
@@ -162,7 +162,8 @@ public class XMLParser {
     /// `default`.
     private static func parseDeploymentTarget(from platform: XMLIndexer) -> IOSPlatformVersion? {
         let names = ["deployment-target", "iphoneos-deployment-target", "IPHONEOS_DEPLOYMENT_TARGET"]
-        let candidates = platform["preference"].all + platform["config-file"]["preference"].all
+        let candidates = platform["preference"].all
+            + platform["config-file"].all.flatMap { $0["preference"].all }
         return candidates.compactMap { preference -> IOSPlatformVersion? in
             guard let name = preference.element?.attribute(by: "name")?.text,
                   names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return nil }

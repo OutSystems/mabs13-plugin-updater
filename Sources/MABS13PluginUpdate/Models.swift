@@ -133,6 +133,14 @@ public struct NativeSourceFile: Equatable {
     public var directory: String {
         (path as NSString).deletingLastPathComponent
     }
+
+    public var isSwift: Bool {
+        path.hasSuffix(".swift")
+    }
+
+    public var isCFamily: Bool {
+        ["m", "mm", "c", "cc", "cpp", "cxx"].contains((path as NSString).pathExtension.lowercased())
+    }
 }
 
 /// A system framework declared via <framework src="X.framework"/> in the iOS platform block
@@ -376,10 +384,12 @@ public struct PluginMetadata: Equatable {
     ///
     /// The package and the product keep the plugin id, which is how Cordova iOS 8 references the
     /// plugin, but a target name becomes a Swift module name — and a plugin id is dotted, so SwiftPM
-    /// has to mangle it. When plugin.xml declares the plugin's iOS class, that name is used instead,
-    /// which is also the convention the hand-written plugin manifests follow.
+    /// has to mangle it. When plugin.xml declares the plugin's iOS class, that name is used instead.
+    ///
+    /// An Objective-C plugin keeps the id: SwiftPM takes `<Class>.h` for the umbrella header of a target
+    /// named `<Class>`, and then rejects any directory next to it, such as `frameworks/`.
     public var targetName: String {
-        guard let candidate = iosPackageClass?.sanitizedSwiftIdentifier, !candidate.isEmpty else {
+        guard hasSwiftClass, let candidate = iosPackageClass?.sanitizedSwiftIdentifier, !candidate.isEmpty else {
             return packageName
         }
         return candidate
@@ -410,6 +420,21 @@ public struct PluginMetadata: Equatable {
     public var nativeSourceDirectories: [String] {
         var seen = Set<String>()
         return nativeSources.map(\.directory).filter { seen.insert($0).inserted }
+    }
+
+    /// Whether the declared sources mix Swift with C-family files, which SwiftPM cannot compile in one target
+    public var isMixedLanguage: Bool {
+        nativeSources.contains(where: \.isSwift) && nativeSources.contains(where: \.isCFamily)
+    }
+
+    /// Whether the plugin's iOS class is written in Swift, going by the source file named after it. Without
+    /// one, a plugin counts as Swift unless all it declares is C-family.
+    public var hasSwiftClass: Bool {
+        let classSource = nativeSources.first {
+            (($0.path as NSString).lastPathComponent as NSString).deletingPathExtension == iosPackageClass
+        }
+        return classSource?.isSwift
+            ?? (nativeSources.contains(where: \.isSwift) || !nativeSources.contains(where: \.isCFamily))
     }
 
     /// Dependency descriptions for logging

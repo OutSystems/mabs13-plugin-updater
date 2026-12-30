@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A plugin that declares both Swift and Objective-C/C sources is now split into two SPM targets, one
+  per language. SwiftPM cannot compile both in one target before tools version 6.5, so `xcodebuild`
+  rejected the generated package with `contains mixed language source files`. The target holding the
+  plugin's iOS class keeps its name and depends on the other, as in the plugins converted by hand.
 - `--verify`: loads the generated manifest with `swift package dump-package` and builds the
   package for iOS with `xcodebuild`, so an unsatisfiable platform, an invalid module name or a
   source file that does not compile outside the app target is caught here instead of in a MABS 13
@@ -44,11 +48,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SPM target took its name from the plugin id, which is dotted and so not a valid Swift module
   name. The package and product keep the id, which is how Cordova iOS 8 references the plugin, and
   the target is now named after the plugin's iOS class (`<param name="ios-package">`, falling back
-  to the `<feature>` name and then to the id).
+  to the `<feature>` name and then to the id). An Objective-C plugin's target keeps the id, because
+  SwiftPM treats `<Class>.h` as the umbrella header of a target named `<Class>` and then rejects any
+  directory next to it.
+- An Objective-C plugin that declares no headers now gets `publicHeadersPath: "."`. SwiftPM otherwise
+  looks for an `include` directory and rejects the package.
+- A `deployment-target` preference and the plugin's iOS class are now found when `plugin.xml` has more
+  than one `<config-file>` element for iOS.
 - The conditional Cordova import was only injected into `src/ios`, silently doing nothing for a
   plugin that keeps its iOS sources elsewhere. The directories now come from the plugin's own
   `<source-file>` declarations, with `src/ios` as the fallback.
-- Swift files that use Foundation types without importing Foundation now get the import. A
+- Swift files that use Foundation types or `@objc` without importing Foundation now get the import. A
   CocoaPods build inherits it from the app target's bridging header; a Swift package has none, so
   the same file failed with `cannot find 'Data' in scope` under MABS 13.
 

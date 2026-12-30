@@ -69,6 +69,17 @@ final class SwiftImportManagerFoundationTests: XCTestCase {
         XCTAssertLessThan(try XCTUnwrap(importIndex), try XCTUnwrap(codeIndex))
     }
 
+    /// `@objc` does not compile without Foundation, even in a file that names none of its types
+    func testAddsFoundationImportToFileUsingOnlyObjC() throws {
+        let updated = try process("""
+        @objc public class Helper: Base {
+            @objc public func describe() -> String { "" }
+        }
+        """)
+
+        XCTAssertTrue(updated.hasPrefix("import Foundation\n"))
+    }
+
     func testAddsFoundationImportAlongsideOtherImports() throws {
         let updated = try process("""
         import IONFilesystemLib

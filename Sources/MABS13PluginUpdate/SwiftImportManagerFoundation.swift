@@ -9,9 +9,10 @@ extension SwiftImportManager {
     static let foundationProvidingModules: Set = ["Foundation", "UIKit", "SwiftUI", "AppKit"]
 
     /// Foundation types a plugin's Swift sources commonly rely on. `NS`-prefixed types are matched
-    /// by pattern, since they all come from Foundation or from a framework that re-exports it.
+    /// by pattern, since they all come from Foundation or from a framework that re-exports it. `@objc` is
+    /// here too, because the compiler rejects it without Foundation.
     static let foundationTypePattern = """
-    \\b(Data|Date|DateFormatter|DateComponents|Calendar|TimeZone|Locale|URL|URLRequest|URLResponse|\
+    @objc|\\b(Data|Date|DateFormatter|DateComponents|Calendar|TimeZone|Locale|URL|URLRequest|URLResponse|\
     URLSession|URLComponents|URLQueryItem|FileManager|FileHandle|Bundle|UUID|IndexPath|CharacterSet|\
     JSONSerialization|JSONEncoder|JSONDecoder|PropertyListSerialization|NotificationCenter|Notification|\
     Timer|RunLoop|Thread|OperationQueue|Operation|Progress|Scanner|NumberFormatter|Measurement|\
